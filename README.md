@@ -11,7 +11,7 @@ Y añadimos las siguientes lineas
 127.0.0.1 servidor2.centro.intranet
 ```
 ## Paso 2: Instalación de Apache, PHP, MySQL y módulos necesarios
-Actualizamos los repositorios e instalamos Apache, el servidor de base de datos MariaDB y PHP junto con los módulos necesarios para WordPress y MySQL:
+Actualizamos los repositorios e instalamos Apache, el servidor de base de datos M y PHP junto con los módulos necesarios para WordPress y MySQL:
 ```
 sudo apt update
 sudo apt install apache2 mariadb-server php libapache2-mod-php php-mysql php-cli php-curl php-gd php-mbstring php-xml php-zip -y
