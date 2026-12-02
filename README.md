@@ -1,67 +1,697 @@
-# Trabajo_1-_trimestre
-## Paso 1: Configuración de dominios locales
-Primero, añadimos los dominios solicitados para que apunten a la IP local de nuestra maquina para ello abrimos el fichero hosts
-```
-sudo nano /etc/hosts
-```
-Y añadimos las siguientes lineas
-```
-127.0.0.1 centro.intranet
-127.0.0.1 departamentos.centro.intranet
-127.0.0.1 servidor2.centro.intranet
-```
-## Paso 2: Instalación de Apache, PHP, MySQL y módulos necesarios
-Actualizamos los repositorios e instalamos Apache, el servidor de base de datos M y PHP junto con los módulos necesarios para WordPress y MySQL:
-```
-sudo apt update
-sudo apt install apache2 mariadb-server php libapache2-mod-php php-mysql php-cli php-curl php-gd php-mbstring php-xml php-zip -y
-```
-Ahora comprobamos que este activo
-```
-sudo systemctl enable --now apache2
+# Servidor web interno para un instituto
+
+Guía paso a paso para montar la intranet de un instituto con **Apache**, **WordPress**, una **aplicación Python (mod_wsgi)** protegida con autenticación, **AWStats** y un segundo servidor **Nginx** en el puerto 8080 con **PHP** y **phpMyAdmin**.
+
+> Sistema de referencia: **Ubuntu Server 24.04 LTS** (PHP 8.3).
+> En Ubuntu 22.04 la versión de PHP es la 8.1 y en Debian 12 la 8.2. Si usas otra, cambia `8.3` por tu versión en los comandos y ficheros (puedes verla con `php -v`).
+
+---
+
+## Índice
+
+0. [Esquema final](#0-esquema-final)
+1. [Preparación del sistema y archivo hosts](#1-preparación-del-sistema-y-archivo-hosts)
+2. [Instalación de Apache](#2-instalación-de-apache)
+3. [Módulos para PHP y MySQL](#3-módulos-para-php-y-mysql)
+4. [Instalación y configuración de WordPress (centro.intranet)](#4-instalación-y-configuración-de-wordpress-centrointranet)
+5. [Módulo WSGI y aplicación Python (departamentos.centro.intranet)](#5-módulo-wsgi-y-aplicación-python-departamentoscentrointranet)
+6. [Autenticación para la aplicación Python](#6-autenticación-para-la-aplicación-python)
+7. [Instalación y configuración de AWStats](#7-instalación-y-configuración-de-awstats)
+8. [Segundo servidor: Nginx en el puerto 8080 + PHP + phpMyAdmin](#8-segundo-servidor-nginx-en-el-puerto-8080--php--phpmyadmin)
+9. [Comprobaciones finales](#9-comprobaciones-finales)
+10. [Solución de problemas](#10-solución-de-problemas)
+
+---
+
+## 0. Esquema final
+
+| Dominio | Servidor | Puerto | Contenido | Raíz |
+|---|---|---|---|---|
+| `centro.intranet` | Apache | 80 | WordPress (+ AWStats en `/awstats/`) | `/var/www/centro` |
+| `departamentos.centro.intranet` | Apache | 80 | Aplicación Python (mod_wsgi) con autenticación | `/var/www/departamentos` |
+| `servidor2.centro.intranet` | Nginx | 8080 | PHP + phpMyAdmin en `/phpmyadmin` | `/var/www/servidor2` |
+
+Base de datos: **MariaDB** (compatible con MySQL).
+
+---
+
+## 1. Preparación del sistema y archivo hosts
+
+### 1.1 Actualizar el sistema
+
+```bash
+sudo apt update && sudo apt upgrade -y
 ```
 
-## Paso 3: Configuración del sitio 1 (centro.intranet con WordPress)
-**1. Crear la base de datos para WordPress:**
+### 1.2 Resolver los dominios con el archivo `hosts`
+
+Como no hay DNS, los nombres se resuelven con el archivo `hosts`.
+
+**En el propio servidor** (`/etc/hosts`):
+
+```bash
+sudo nano /etc/hosts
 ```
-sudo mysql -u root
+
+Añade al final:
+
 ```
-Dentro de la consola de MySQL, ejecuta:
-```mysql
-CREATE DATABASE wordpress_db;
-CREATE USER 'jesus'@'localhost' IDENTIFIED BY 'contraseña_segur';
-GRANT ALL PRIVILEGES ON wordpress_db.* TO 'jesus'@'localhost';
+127.0.0.1   centro.intranet
+127.0.0.1   departamentos.centro.intranet
+127.0.0.1   servidor2.centro.intranet
+```
+
+**En los equipos cliente** se pone la IP del servidor (consúltala con `ip a`). Ejemplo con `192.168.1.100`:
+
+- Linux/macOS: `/etc/hosts`
+- Windows (abrir el Bloc de notas como administrador): `C:\Windows\System32\drivers\etc\hosts`
+
+```
+192.168.1.100   centro.intranet
+192.168.1.100   departamentos.centro.intranet
+192.168.1.100   servidor2.centro.intranet
+```
+
+Comprobación:
+
+```bash
+ping -c 2 centro.intranet
+```
+
+---
+
+## 2. Instalación de Apache
+
+```bash
+sudo apt install -y apache2
+sudo systemctl enable --now apache2
+systemctl status apache2
+```
+
+Si hay cortafuegos activo:
+
+```bash
+sudo ufw allow 80/tcp
+sudo ufw allow 8080/tcp
+```
+
+Comprueba que responde abriendo `http://IP_DEL_SERVIDOR` (debe salir la página por defecto de Apache).
+
+Deshabilitamos el sitio por defecto, ya que usaremos nuestros propios VirtualHost:
+
+```bash
+sudo a2dissite 000-default.conf
+```
+
+---
+
+## 3. Módulos para PHP y MySQL
+
+### 3.1 Instalar MariaDB
+
+```bash
+sudo apt install -y mariadb-server
+sudo systemctl enable --now mariadb
+sudo mysql_secure_installation
+```
+
+Respuestas recomendadas en `mysql_secure_installation`: contraseña actual de root → *Enter*; cambiar a unix_socket → `n`; cambiar contraseña de root → `n` (root entra con `sudo mysql`); eliminar usuarios anónimos → `Y`; deshabilitar login remoto de root → `Y`; eliminar base de datos test → `Y`; recargar privilegios → `Y`.
+
+### 3.2 Instalar PHP, el módulo de Apache y la extensión de MySQL
+
+```bash
+sudo apt install -y php libapache2-mod-php php-mysql \
+    php-curl php-gd php-mbstring php-xml php-zip php-intl php-soap php-imagick
+```
+
+- `libapache2-mod-php` → módulo de Apache que ejecuta PHP.
+- `php-mysql` → extensiones `mysqli` y `pdo_mysql` para acceder a MySQL/MariaDB.
+- El resto son extensiones que necesita WordPress.
+
+### 3.3 Activar los módulos
+
+```bash
+# Módulo PHP de Apache (requiere mpm_prefork)
+sudo a2dismod mpm_event
+sudo a2enmod mpm_prefork
+sudo a2enmod php8.3
+
+# Extensiones PHP para MySQL
+sudo phpenmod mysqli pdo_mysql
+
+# Módulo rewrite (enlaces permanentes de WordPress)
+sudo a2enmod rewrite
+
+sudo systemctl restart apache2
+```
+
+Comprobaciones:
+
+```bash
+apache2ctl -M | grep -E 'php|rewrite'
+php -m | grep -i mysql
+```
+
+Deberías ver `php_module`, `rewrite_module`, `mysqli`, `mysqlnd` y `pdo_mysql`.
+
+---
+
+## 4. Instalación y configuración de WordPress (centro.intranet)
+
+### 4.1 Crear la base de datos y el usuario
+
+```bash
+sudo mysql
+```
+
+```sql
+CREATE DATABASE wordpress CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'wpuser'@'localhost' IDENTIFIED BY 'Cambia_Esta_Clave1!';
+GRANT ALL PRIVILEGES ON wordpress.* TO 'wpuser'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 ```
-**2. Descargar y configurar WordPress:**
+
+### 4.2 Descargar WordPress
+
 ```bash
-cd /var/www/
-sudo wget https://wordpress.org/latest.tar.gz
-sudo tar -xzvf latest.tar.gz
-sudo mv wordpress html_wordpress
-sudo chown -R www-data:www-data /var/www/html_wordpress
-sudo chmod -R 755 /var/www/html_wordpress
+cd /tmp
+wget https://es.wordpress.org/latest-es_ES.tar.gz
+tar -xzf latest-es_ES.tar.gz
+sudo mkdir -p /var/www/centro
+sudo cp -a /tmp/wordpress/. /var/www/centro/
 ```
-**3. Crear el archivo VirtualHost para Apache:**
-Crea el archivo de configuración:
+
+### 4.3 Configurar `wp-config.php`
+
 ```bash
-sudo nano /etc/apache2/sites-available/centro-intranet.conf
+cd /var/www/centro
+sudo cp wp-config-sample.php wp-config.php
+sudo nano wp-config.php
 ```
-Añade el siguiente contenido:
+
+Modifica estas líneas:
+
+```php
+define( 'DB_NAME', 'wordpress' );
+define( 'DB_USER', 'wpuser' );
+define( 'DB_PASSWORD', 'Cambia_Esta_Clave1!' );
+define( 'DB_HOST', 'localhost' );
 ```
+
+Sustituye el bloque de claves (`AUTH_KEY`, `SECURE_AUTH_KEY`…) por unas generadas:
+
+```bash
+curl -s https://api.wordpress.org/secret-key/1.1/salt/
+```
+
+Para que WordPress pueda instalar plugins/temas sin pedir FTP, añade antes de `/* That's all, stop editing! */`:
+
+```php
+define( 'FS_METHOD', 'direct' );
+```
+
+### 4.4 Permisos
+
+```bash
+sudo chown -R www-data:www-data /var/www/centro
+sudo find /var/www/centro -type d -exec chmod 755 {} \;
+sudo find /var/www/centro -type f -exec chmod 644 {} \;
+sudo chmod 640 /var/www/centro/wp-config.php
+```
+
+### 4.5 VirtualHost de `centro.intranet`
+
+```bash
+sudo nano /etc/apache2/sites-available/centro.intranet.conf
+```
+
+```apache
 <VirtualHost *:80>
     ServerName centro.intranet
-    DocumentRoot /var/www/html_wordpress
+    ServerAdmin webmaster@centro.intranet
+    DocumentRoot /var/www/centro
 
-    <Directory /var/www/html_wordpress>
+    <Directory /var/www/centro>
+        Options FollowSymLinks
         AllowOverride All
         Require all granted
     </Directory>
 
-    ErrorLog ${APACHE_LOG_DIR}/wordpress_error.log
-    CustomLog ${APACHE_LOG_DIR}/wordpress_access.log combined
+    ErrorLog ${APACHE_LOG_DIR}/centro_error.log
+    CustomLog ${APACHE_LOG_DIR}/centro_access.log combined
 </VirtualHost>
 ```
 
+```bash
+sudo a2ensite centro.intranet.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
 
+### 4.6 Asistente de instalación
+
+Abre `http://centro.intranet` en el navegador y completa el asistente: título del sitio (p. ej. *Intranet del Instituto*), usuario administrador, contraseña y correo.
+
+Después, en **Ajustes → Enlaces permanentes**, elige *Nombre de la entrada* y guarda (WordPress creará el `.htaccess`).
+
+---
+
+## 5. Módulo WSGI y aplicación Python (departamentos.centro.intranet)
+
+### 5.1 Instalar y activar mod_wsgi
+
+```bash
+sudo apt install -y python3 libapache2-mod-wsgi-py3
+sudo a2enmod wsgi
+sudo systemctl restart apache2
+apache2ctl -M | grep wsgi
+```
+
+Debe aparecer `wsgi_module (shared)`.
+
+### 5.2 Crear la aplicación Python
+
+```bash
+sudo mkdir -p /var/www/departamentos
+sudo nano /var/www/departamentos/app.wsgi
+```
+
+```python
+# /var/www/departamentos/app.wsgi
+import sys
+import datetime
+import html
+
+DEPARTAMENTOS = [
+    ("Informática", "Aula 2.04", "informatica@centro.intranet"),
+    ("Matemáticas", "Aula 1.10", "matematicas@centro.intranet"),
+    ("Lengua", "Aula 1.02", "lengua@centro.intranet"),
+    ("Inglés", "Aula 0.08", "ingles@centro.intranet"),
+]
+
+
+def application(environ, start_response):
+    usuario = environ.get("REMOTE_USER", "anónimo")
+    ruta = environ.get("PATH_INFO", "/")
+
+    filas = "".join(
+        f"<tr><td>{html.escape(n)}</td><td>{html.escape(a)}</td><td>{html.escape(c)}</td></tr>"
+        for n, a, c in DEPARTAMENTOS
+    )
+
+    cuerpo = f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Departamentos - Intranet</title>
+  <style>
+    body {{ font-family: sans-serif; margin: 2em; }}
+    table {{ border-collapse: collapse; }}
+    td, th {{ border: 1px solid #999; padding: .4em .8em; }}
+    th {{ background: #ddd; }}
+  </style>
+</head>
+<body>
+  <h1>Departamentos del centro</h1>
+  <p>Aplicación Python funcionando con <strong>mod_wsgi</strong>.</p>
+  <p>Usuario autenticado: <strong>{html.escape(usuario)}</strong></p>
+  <table>
+    <tr><th>Departamento</th><th>Ubicación</th><th>Correo</th></tr>
+    {filas}
+  </table>
+  <hr>
+  <ul>
+    <li>Versión de Python: {html.escape(sys.version.split()[0])}</li>
+    <li>Ruta solicitada: {html.escape(ruta)}</li>
+    <li>Fecha y hora del servidor: {datetime.datetime.now():%d/%m/%Y %H:%M:%S}</li>
+  </ul>
+</body>
+</html>"""
+
+    datos = cuerpo.encode("utf-8")
+    start_response("200 OK", [
+        ("Content-Type", "text/html; charset=utf-8"),
+        ("Content-Length", str(len(datos))),
+    ])
+    return [datos]
+```
+
+```bash
+sudo chown -R www-data:www-data /var/www/departamentos
+```
+
+### 5.3 VirtualHost de `departamentos.centro.intranet`
+
+```bash
+sudo nano /etc/apache2/sites-available/departamentos.centro.intranet.conf
+```
+
+```apache
+<VirtualHost *:80>
+    ServerName departamentos.centro.intranet
+    ServerAdmin webmaster@centro.intranet
+    DocumentRoot /var/www/departamentos
+
+    WSGIDaemonProcess departamentos user=www-data group=www-data processes=1 threads=5
+    WSGIProcessGroup departamentos
+    WSGIScriptAlias / /var/www/departamentos/app.wsgi
+
+    <Directory /var/www/departamentos>
+        Require all granted
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/departamentos_error.log
+    CustomLog ${APACHE_LOG_DIR}/departamentos_access.log combined
+</VirtualHost>
+```
+
+```bash
+sudo a2ensite departamentos.centro.intranet.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Comprueba en `http://departamentos.centro.intranet` (de momento sin contraseña; el usuario aparecerá como *anónimo*).
+
+---
+
+## 6. Autenticación para la aplicación Python
+
+Usaremos autenticación **Basic** con un fichero de contraseñas (`htpasswd`).
+
+### 6.1 Crear usuarios
+
+```bash
+sudo apt install -y apache2-utils
+# -c crea el fichero (solo la primera vez)
+sudo htpasswd -c /etc/apache2/.htpasswd_departamentos profesor1
+# Para añadir más usuarios, SIN -c
+sudo htpasswd /etc/apache2/.htpasswd_departamentos profesor2
+
+sudo chown root:www-data /etc/apache2/.htpasswd_departamentos
+sudo chmod 640 /etc/apache2/.htpasswd_departamentos
+```
+
+### 6.2 Proteger el VirtualHost
+
+Edita `/etc/apache2/sites-available/departamentos.centro.intranet.conf` y cambia el bloque `<Directory>` por:
+
+```apache
+    <Directory /var/www/departamentos>
+        AuthType Basic
+        AuthName "Acceso restringido - Departamentos"
+        AuthUserFile /etc/apache2/.htpasswd_departamentos
+        Require valid-user
+    </Directory>
+```
+
+```bash
+sudo a2enmod auth_basic authn_file authz_user
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Al entrar en `http://departamentos.centro.intranet` el navegador pedirá usuario y contraseña, y la página mostrará el usuario autenticado (variable `REMOTE_USER`).
+
+Comprobación por consola:
+
+```bash
+curl -I http://departamentos.centro.intranet                       # 401 Unauthorized
+curl -u profesor1:SU_CLAVE http://departamentos.centro.intranet    # 200 OK + HTML
+```
+
+> **Nota:** la autenticación Basic envía la contraseña codificada en Base64, no cifrada. En producción debería combinarse con HTTPS (`a2enmod ssl` + certificado).
+
+---
+
+## 7. Instalación y configuración de AWStats
+
+AWStats analiza los logs de Apache y genera estadísticas de visitas.
+
+### 7.1 Instalar y activar CGI
+
+```bash
+sudo apt install -y awstats libgeo-ip-perl
+sudo a2enmod cgi
+sudo systemctl restart apache2
+```
+
+### 7.2 Crear la configuración para `centro.intranet`
+
+```bash
+sudo cp /etc/awstats/awstats.conf /etc/awstats/awstats.centro.intranet.conf
+sudo nano /etc/awstats/awstats.centro.intranet.conf
+```
+
+Modifica estos parámetros:
+
+```
+LogFile="/var/log/apache2/centro_access.log"
+LogFormat=1
+SiteDomain="centro.intranet"
+HostAliases="centro.intranet www.centro.intranet localhost 127.0.0.1"
+DNSLookup=0
+DirData="/var/lib/awstats"
+AllowToUpdateStatsFromBrowser=0
+```
+
+> (Opcional) Para tener también estadísticas de la aplicación Python, repite el proceso creando `awstats.departamentos.centro.intranet.conf` con `LogFile="/var/log/apache2/departamentos_access.log"` y `SiteDomain="departamentos.centro.intranet"`.
+
+### 7.3 Generar las estadísticas por primera vez
+
+Navega un poco por `http://centro.intranet` para generar entradas en el log y después:
+
+```bash
+sudo /usr/lib/cgi-bin/awstats.pl -config=centro.intranet -update
+```
+
+### 7.4 Publicar AWStats en Apache (protegido con contraseña)
+
+```bash
+sudo htpasswd -c /etc/apache2/.htpasswd_awstats admin
+sudo chown root:www-data /etc/apache2/.htpasswd_awstats
+sudo chmod 640 /etc/apache2/.htpasswd_awstats
+
+sudo nano /etc/apache2/conf-available/awstats.conf
+```
+
+```apache
+Alias /awstatsclasses "/usr/share/awstats/lib/"
+Alias /awstats-icon   "/usr/share/awstats/icon/"
+Alias /awstatscss     "/usr/share/doc/awstats/examples/css"
+ScriptAlias /awstats/ /usr/lib/cgi-bin/
+
+<Directory "/usr/share/awstats">
+    Require all granted
+</Directory>
+
+<Directory "/usr/share/doc/awstats/examples/css">
+    Require all granted
+</Directory>
+
+<Location /awstats/>
+    Options +ExecCGI
+    AuthType Basic
+    AuthName "Estadisticas AWStats"
+    AuthUserFile /etc/apache2/.htpasswd_awstats
+    Require valid-user
+</Location>
+```
+
+```bash
+sudo a2enconf awstats
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Accede a:
+
+```
+http://centro.intranet/awstats/awstats.pl?config=centro.intranet
+```
+
+### 7.5 Actualización automática (cron)
+
+```bash
+sudo crontab -e
+```
+
+Añade (actualiza cada 10 minutos):
+
+```
+*/10 * * * * /usr/lib/cgi-bin/awstats.pl -config=centro.intranet -update > /dev/null 2>&1
+```
+
+---
+
+## 8. Segundo servidor: Nginx en el puerto 8080 + PHP + phpMyAdmin
+
+Apache ya ocupa el puerto 80, así que Nginx escuchará en el **8080**. Nginx no ejecuta PHP por sí mismo: lo hace a través de **PHP-FPM**.
+
+### 8.1 Instalar Nginx y PHP-FPM
+
+```bash
+sudo apt install -y nginx php8.3-fpm
+```
+
+> Es normal que Nginx falle al arrancar en este momento: su sitio por defecto intenta usar el puerto 80, que ya usa Apache. Lo arreglamos a continuación.
+
+Eliminamos el sitio por defecto de Nginx:
+
+```bash
+sudo rm /etc/nginx/sites-enabled/default
+```
+
+### 8.2 Contenido de prueba
+
+```bash
+sudo mkdir -p /var/www/servidor2
+echo '<h1>servidor2.centro.intranet funcionando con Nginx</h1>' | sudo tee /var/www/servidor2/index.html
+echo '<?php phpinfo(); ?>' | sudo tee /var/www/servidor2/info.php
+sudo chown -R www-data:www-data /var/www/servidor2
+```
+
+### 8.3 Sitio de Nginx en el puerto 8080
+
+```bash
+sudo nano /etc/nginx/sites-available/servidor2.centro.intranet
+```
+
+```nginx
+server {
+    listen 8080;
+    listen [::]:8080;
+    server_name servidor2.centro.intranet;
+
+    root /var/www/servidor2;
+    index index.php index.html;
+
+    access_log /var/log/nginx/servidor2_access.log;
+    error_log  /var/log/nginx/servidor2_error.log;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # Ejecución de PHP mediante PHP-FPM
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+
+    # Denegar acceso a ficheros ocultos (.htaccess, .git...)
+    location ~ /\. {
+        deny all;
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/servidor2.centro.intranet /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl enable --now php8.3-fpm
+sudo systemctl enable nginx
+sudo systemctl restart nginx
+```
+
+Comprueba:
+
+- `http://servidor2.centro.intranet:8080` → página HTML
+- `http://servidor2.centro.intranet:8080/info.php` → `phpinfo()` con *Server API: FPM/FastCGI*
+
+> Una vez comprobado, borra `info.php` (muestra información sensible): `sudo rm /var/www/servidor2/info.php`
+
+### 8.4 Instalar phpMyAdmin
+
+```bash
+sudo apt install -y phpmyadmin php8.3-mbstring php8.3-zip php8.3-gd php8.3-curl
+```
+
+Durante la instalación:
+
+1. **Servidor web a configurar automáticamente**: *no marques ninguno* (pulsa `Tab` y `Enter` sin seleccionar con la barra espaciadora). Lo configuraremos a mano en Nginx.
+2. **¿Configurar la base de datos con dbconfig-common?** → *Sí*, e introduce una contraseña para el usuario interno `phpmyadmin`.
+
+Publicamos phpMyAdmin dentro de servidor2 con un enlace simbólico:
+
+```bash
+sudo ln -s /usr/share/phpmyadmin /var/www/servidor2/phpmyadmin
+sudo systemctl restart php8.3-fpm nginx
+```
+
+### 8.5 Usuario administrador para phpMyAdmin
+
+En MariaDB, `root` usa autenticación por socket (`sudo mysql`), por lo que no puede iniciar sesión desde phpMyAdmin. Creamos un usuario administrador:
+
+```bash
+sudo mysql
+```
+
+```sql
+CREATE USER 'admin'@'localhost' IDENTIFIED BY 'Otra_Clave_Segura1!';
+GRANT ALL PRIVILEGES ON *.* TO 'admin'@'localhost' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+Accede a:
+
+```
+http://servidor2.centro.intranet:8080/phpmyadmin
+```
+
+e inicia sesión con `admin` (o con `wpuser` para ver solo la base de datos de WordPress).
+
+---
+
+## 9. Comprobaciones finales
+
+```bash
+# Servicios activos
+systemctl is-active apache2 mariadb nginx php8.3-fpm
+
+# Puertos en escucha (80 → apache2, 8080 → nginx, 3306 → mariadb)
+sudo ss -tlnp | grep -E ':80 |:8080 |:3306 '
+
+# Sitios de Apache
+sudo apache2ctl -S
+
+# Módulos de Apache relevantes
+apache2ctl -M | grep -E 'php|rewrite|wsgi|cgi|auth_basic'
+```
+
+| Prueba | URL | Resultado esperado |
+|---|---|---|
+| WordPress | `http://centro.intranet` | Página principal de WordPress |
+| Panel WordPress | `http://centro.intranet/wp-admin` | Login de WordPress |
+| App Python | `http://departamentos.centro.intranet` | Pide usuario/contraseña y muestra la tabla de departamentos |
+| AWStats | `http://centro.intranet/awstats/awstats.pl?config=centro.intranet` | Pide contraseña y muestra estadísticas |
+| Nginx | `http://servidor2.centro.intranet:8080` | Página de servidor2 |
+| phpMyAdmin | `http://servidor2.centro.intranet:8080/phpmyadmin` | Login de phpMyAdmin |
+
+---
+
+## 10. Solución de problemas
+
+| Problema | Causa probable / solución |
+|---|---|
+| El navegador no encuentra el dominio | Revisa el archivo `hosts` del **cliente** y que apunte a la IP correcta del servidor. |
+| Al abrir un dominio sale otro sitio | Comprueba `ServerName` en el VirtualHost y ejecuta `sudo apache2ctl -S`. |
+| WordPress: "Error al establecer una conexión con la base de datos" | Revisa usuario, contraseña y nombre de la BD en `wp-config.php`. |
+| WordPress descarga el `.php` en vez de ejecutarlo | El módulo PHP no está activo: `sudo a2enmod php8.3 && sudo systemctl restart apache2`. |
+| Enlaces permanentes dan error 404 | Falta `a2enmod rewrite` o `AllowOverride All` en el VirtualHost. |
+| App Python: *500 Internal Server Error* | Mira `sudo tail /var/log/apache2/departamentos_error.log` (errores de sintaxis en `app.wsgi`). |
+| AWStats sin datos | Ejecuta el `-update` manualmente y verifica `LogFile` y `LogFormat=1`. |
+| AWStats descarga `awstats.pl` | Falta `sudo a2enmod cgi`. |
+| Nginx no arranca | `sudo nginx -t`. Suele ser que el sitio `default` sigue activo e intenta usar el puerto 80. |
+| Nginx: *502 Bad Gateway* en PHP | PHP-FPM parado o socket incorrecto: `ls /run/php/` y `sudo systemctl status php8.3-fpm`. |
+| phpMyAdmin: "Access denied for user root" | Usa el usuario `admin` creado en el apartado 8.5. |
+
+Ficheros de log útiles:
+
+```bash
+sudo tail -f /var/log/apache2/centro_error.log
+sudo tail -f /var/log/apache2/departamentos_error.log
+sudo tail -f /var/log/nginx/servidor2_error.log
+```
