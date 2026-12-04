@@ -1,4 +1,4 @@
-# Servidor web interno para un instituto
+# Trabajo Redes Primer Trimestre
 
 Guía paso a paso para montar la intranet de un instituto con **Apache**, **WordPress**, una **aplicación Python (mod_wsgi)** protegida con autenticación, **AWStats** y un segundo servidor **Nginx** en el puerto 8080 con **PHP** y **phpMyAdmin**.
 
