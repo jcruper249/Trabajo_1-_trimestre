@@ -828,12 +828,16 @@ sudo mysql -e "INSTALL COMPONENT 'file://component_validate_password';"
 sudo mysql -e "SHOW DATABASES;"
 ```
 
+![prac57](IMG/prac57.png)
+
 Publicamos phpMyAdmin dentro de servidor2 con un enlace simbólico:
 
 ```bash
 sudo ln -s /usr/share/phpmyadmin /var/www/servidor2/phpmyadmin
 sudo systemctl restart php8.5-fpm nginx
 ```
+
+![prac58](IMG/prac58.png)
 
 ### 8.5 Usuario administrador para phpMyAdmin
 
@@ -850,11 +854,17 @@ FLUSH PRIVILEGES;
 EXIT;
 ```
 
+![prac59](IMG/prac59.png)
+
+![prac60](IMG/prac60.png)
+
 Accede a:
 
 ```
 http://servidor2.centro.intranet:8080/phpmyadmin
 ```
+
+![prac61](IMG/prac61.png)
 
 e inicia sesión con `admin` (o con `wpuser` para ver solo la base de datos de WordPress).
 
