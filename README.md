@@ -150,8 +150,7 @@ sudo mysql -e "SELECT VERSION();"
 ### 3.2 Instalar PHP, el módulo de Apache y la extensión de MySQL
 
 ```bash
-sudo apt install -y php libapache2-mod-php php-mysql \
-    php-curl php-gd php-mbstring php-xml php-zip php-intl php-soap php-imagick
+sudo apt install -y php libapache2-mod-php php-mysql php-curl php-gd php-mbstring php-xml php-zip php-intl php-soap php-imagick
 ```
 
 - `libapache2-mod-php` → módulo de Apache que ejecuta PHP.
