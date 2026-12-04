@@ -492,6 +492,8 @@ sudo systemctl reload apache2
 
 Al entrar en `http://departamentos.centro.intranet` el navegador pedirá usuario y contraseña, y la página mostrará el usuario autenticado (variable `REMOTE_USER`).
 
+![prac1](/IMG/prac34.png)
+
 Comprobación por consola:
 
 ```bash
@@ -515,6 +517,8 @@ sudo a2enmod cgi
 sudo systemctl restart apache2
 ```
 
+![prac1](/IMG/prac35.png)
+
 ### 7.2 Crear la configuración para `centro.intranet`
 
 ```bash
@@ -534,15 +538,29 @@ DirData="/var/lib/awstats"
 AllowToUpdateStatsFromBrowser=0
 ```
 
+![prac1](/IMG/prac36.png)
+
+![prac1](/IMG/prac37.png)
+
+![prac1](/IMG/prac38.png)
+
+![prac1](/IMG/prac39.png)
+
+![prac1](/IMG/prac40.png)
+
 > (Opcional) Para tener también estadísticas de la aplicación Python, repite el proceso creando `awstats.departamentos.centro.intranet.conf` con `LogFile="/var/log/apache2/departamentos_access.log"` y `SiteDomain="departamentos.centro.intranet"`.
 
 ### 7.3 Generar las estadísticas por primera vez
 
 Navega un poco por `http://centro.intranet` para generar entradas en el log y después:
 
+![prac1](/IMG/prac41.png)
+
 ```bash
 sudo /usr/lib/cgi-bin/awstats.pl -config=centro.intranet -update
 ```
+
+![prac1](/IMG/prac42.png)
 
 ### 7.4 Publicar AWStats en Apache (protegido con contraseña)
 
@@ -550,7 +568,10 @@ sudo /usr/lib/cgi-bin/awstats.pl -config=centro.intranet -update
 sudo htpasswd -c /etc/apache2/.htpasswd_awstats admin
 sudo chown root:www-data /etc/apache2/.htpasswd_awstats
 sudo chmod 640 /etc/apache2/.htpasswd_awstats
+```
+![prac1](/IMG/prac43.png)
 
+```bash
 sudo nano /etc/apache2/conf-available/awstats.conf
 ```
 
@@ -577,17 +598,24 @@ ScriptAlias /awstats/ /usr/lib/cgi-bin/
 </Location>
 ```
 
+![prac1](/IMG/prac44.png)
+
 ```bash
 sudo a2enconf awstats
 sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
 
+![prac1](/IMG/prac45.png)
+
 Accede a:
 
 ```
 http://centro.intranet/awstats/awstats.pl?config=centro.intranet
 ```
+Antes de esta imagen me pedia usuario y contraseña, el usuario es admin que lo creamos antes
+
+![prac1](/IMG/prac45.png)
 
 ### 7.5 Actualización automática (cron)
 
