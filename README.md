@@ -669,6 +669,8 @@ Apache ya ocupa el puerto 80, así que Nginx escuchará en el **8080**. Nginx no
 sudo apt install -y nginx php8.5-fpm
 ```
 
+![prac47](IMG/prac47.png)
+
 > Es normal que Nginx falle al arrancar en este momento: su sitio por defecto intenta usar el puerto 80, que ya usa Apache. Lo arreglamos a continuación.
 
 Eliminamos el sitio por defecto de Nginx:
@@ -676,6 +678,8 @@ Eliminamos el sitio por defecto de Nginx:
 ```bash
 sudo rm /etc/nginx/sites-enabled/default
 ```
+
+![prac48](IMG/prac48.png)
 
 ### 8.2 Contenido de prueba
 
@@ -685,6 +689,8 @@ echo '<h1>servidor2.centro.intranet funcionando con Nginx</h1>' | sudo tee /var/
 echo '<?php phpinfo(); ?>' | sudo tee /var/www/servidor2/info.php
 sudo chown -R www-data:www-data /var/www/servidor2
 ```
+
+![prac49](IMG/prac49.png)
 
 ### 8.3 Sitio de Nginx en el puerto 8080
 
@@ -721,6 +727,8 @@ server {
 }
 ```
 
+![prac50](IMG/prac50.png)
+
 ```bash
 sudo ln -s /etc/nginx/sites-available/servidor2.centro.intranet /etc/nginx/sites-enabled/
 sudo nginx -t
@@ -729,10 +737,16 @@ sudo systemctl enable nginx
 sudo systemctl restart nginx
 ```
 
+![prac51](IMG/prac51.png)
+
 Comprueba:
 
 - `http://servidor2.centro.intranet:8080` → página HTML
 - `http://servidor2.centro.intranet:8080/info.php` → `phpinfo()` con *Server API: FPM/FastCGI*
+
+![prac52](IMG/prac52.png)
+
+![prac53](IMG/prac53.png)
 
 > Una vez comprobado, borra `info.php` (muestra información sensible): `sudo rm /var/www/servidor2/info.php`
 
@@ -746,6 +760,12 @@ Durante la instalación:
 
 1. **Servidor web a configurar automáticamente**: *no marques ninguno* (pulsa `Tab` y `Enter` sin seleccionar con la barra espaciadora). Lo configuraremos a mano en Nginx.
 2. **¿Configurar la base de datos con dbconfig-common?** → *Sí*, e introduce una contraseña para el usuario interno `phpmyadmin`.
+
+![prac54](IMG/prac54.png)
+
+![prac55](IMG/prac55.png)
+
+![prac56](IMG/prac56.png)
 
 Publicamos phpMyAdmin dentro de servidor2 con un enlace simbólico:
 
