@@ -69,6 +69,8 @@ Comprobación:
 ping -c 2 centro.intranet
 ```
 
+![prac1](/IMG/prac2.png)
+
 ---
 
 ## 2. Instalación de Apache
@@ -79,11 +81,15 @@ sudo systemctl enable --now apache2
 systemctl status apache2
 ```
 
+![prac1](/IMG/prac3.png)
+
 Comprueba que responde abriendo `http://localhost` en el navegador del servidor (debe salir la página por defecto de Apache) o, si no tiene entorno gráfico, con:
 
 ```bash
 curl -I http://localhost
 ```
+
+![prac1](/IMG/prac4.png)
 
 > Todas las URL de esta guía se abren en el navegador del propio servidor. Si el servidor no tiene entorno gráfico, puedes comprobarlas con `curl` (por ejemplo `curl http://centro.intranet`). El asistente de instalación de WordPress (apartado 4.6) sí necesita navegador; si no lo tienes, instala uno, por ejemplo `sudo apt install -y firefox`.
 
@@ -92,6 +98,8 @@ Deshabilitamos el sitio por defecto, ya que usaremos nuestros propios VirtualHos
 ```bash
 sudo a2dissite 000-default.conf
 ```
+
+![prac1](/IMG/prac5.png)
 
 ---
 
@@ -105,6 +113,8 @@ sudo systemctl enable --now mysql
 systemctl status mysql
 mysql --version
 ```
+
+![prac1](/IMG/prac6.png)
 
 Securizamos la instalación:
 
@@ -125,11 +135,17 @@ Respuestas recomendadas:
 
 > Con el nivel MEDIUM, todas las contraseñas que crees deben tener **8 caracteres o más, mayúsculas, minúsculas, números y algún símbolo**. Las contraseñas de ejemplo de esta guía ya lo cumplen.
 
+![prac1](/IMG/prac7.png)
+
+![prac1](/IMG/prac8.png)
+
 Comprueba que puedes entrar:
 
 ```bash
 sudo mysql -e "SELECT VERSION();"
 ```
+
+![prac1](/IMG/prac9.png)
 
 ### 3.2 Instalar PHP, el módulo de Apache y la extensión de MySQL
 
