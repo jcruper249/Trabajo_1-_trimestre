@@ -153,6 +153,8 @@ sudo mysql -e "SELECT VERSION();"
 sudo apt install -y php libapache2-mod-php php-mysql php-curl php-gd php-mbstring php-xml php-zip php-intl php-soap php-imagick
 ```
 
+![prac1](/IMG/prac10.png)
+
 - `libapache2-mod-php` → módulo de Apache que ejecuta PHP.
 - `php-mysql` → extensiones `mysqli` y `pdo_mysql` para acceder a MySQL.
 - El resto son extensiones que necesita WordPress.
@@ -163,7 +165,7 @@ sudo apt install -y php libapache2-mod-php php-mysql php-curl php-gd php-mbstrin
 # Módulo PHP de Apache (requiere mpm_prefork)
 sudo a2dismod mpm_event
 sudo a2enmod mpm_prefork
-sudo a2enmod php8.3
+sudo a2enmod php8.5
 
 # Extensiones PHP para MySQL
 sudo phpenmod mysqli pdo_mysql
@@ -174,6 +176,8 @@ sudo a2enmod rewrite
 sudo systemctl restart apache2
 ```
 
+![prac1](/IMG/prac11.png)
+
 Comprobaciones:
 
 ```bash
@@ -182,6 +186,8 @@ php -m | grep -i mysql
 ```
 
 Deberías ver `php_module`, `rewrite_module`, `mysqli`, `mysqlnd` y `pdo_mysql`.
+
+![prac1](/IMG/prac12.png)
 
 ---
 
@@ -195,11 +201,13 @@ sudo mysql
 
 ```sql
 CREATE DATABASE wordpress CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'wpuser'@'localhost' IDENTIFIED BY 'Cambia_Esta_Clave1!';
+CREATE USER 'wpuser'@'localhost' IDENTIFIED BY 'Miyabi-nangong1!';
 GRANT ALL PRIVILEGES ON wordpress.* TO 'wpuser'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 ```
+
+![prac1](/IMG/prac13.png)
 
 ### 4.2 Descargar WordPress
 
@@ -211,6 +219,8 @@ sudo mkdir -p /var/www/centro
 sudo cp -a /tmp/wordpress/. /var/www/centro/
 ```
 
+![prac1](/IMG/prac14.png)
+
 ### 4.3 Configurar `wp-config.php`
 
 ```bash
@@ -218,6 +228,8 @@ cd /var/www/centro
 sudo cp wp-config-sample.php wp-config.php
 sudo nano wp-config.php
 ```
+
+![prac1](/IMG/prac15.png)
 
 Modifica estas líneas:
 
@@ -228,17 +240,25 @@ define( 'DB_PASSWORD', 'Cambia_Esta_Clave1!' );
 define( 'DB_HOST', 'localhost' );
 ```
 
+![prac1](/IMG/prac16.png)
+
 Sustituye el bloque de claves (`AUTH_KEY`, `SECURE_AUTH_KEY`…) por unas generadas:
 
 ```bash
 curl -s https://api.wordpress.org/secret-key/1.1/salt/
 ```
 
+![prac1](/IMG/prac17.png)
+
+![prac1](/IMG/prac18.png)
+
 Para que WordPress pueda instalar plugins/temas sin pedir FTP, añade antes de `/* That's all, stop editing! */`:
 
 ```php
 define( 'FS_METHOD', 'direct' );
 ```
+
+![prac1](/IMG/prac19.png)
 
 ### 4.4 Permisos
 
@@ -248,6 +268,8 @@ sudo find /var/www/centro -type d -exec chmod 755 {} \;
 sudo find /var/www/centro -type f -exec chmod 644 {} \;
 sudo chmod 640 /var/www/centro/wp-config.php
 ```
+
+![prac1](/IMG/prac20.png)
 
 ### 4.5 VirtualHost de `centro.intranet`
 
@@ -272,11 +294,15 @@ sudo nano /etc/apache2/sites-available/centro.intranet.conf
 </VirtualHost>
 ```
 
+![prac1](/IMG/prac21.png)
+
 ```bash
 sudo a2ensite centro.intranet.conf
 sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
+
+![prac1](/IMG/prac22.png)
 
 ### 4.6 Asistente de instalación
 
