@@ -42,6 +42,7 @@ Guía paso a paso para montar la intranet de un instituto con **Apache**, **Word
    - [8.2 Contenido de prueba](#82-contenido-de-prueba)
    - [8.3 Sitio de Nginx en el puerto 8080](#83-sitio-de-nginx-en-el-puerto-8080)
    - [8.4 Instalar phpMyAdmin](#84-instalar-phpmyadmin)
+      - [Problema: error de contraseña al configurar la base de datos (ERROR 1819)](#problema-error-de-contraseña-al-configurar-la-base-de-datos-error-1819)
    - [8.5 Usuario administrador para phpMyAdmin](#85-usuario-administrador-para-phpmyadmin)
 - [9. Solución de problemas](#9-solución-de-problemas)
 
@@ -767,6 +768,66 @@ Durante la instalación:
 
 ![prac56](IMG/prac56.png)
 
+#### Problema: error de contraseña al configurar la base de datos (ERROR 1819)
+
+Al configurar la base de datos de phpMyAdmin aparece este error y el instalador entra en bucle, aunque la contraseña sea fuerte:
+
+```
+mysql said: ERROR 1819 (HY000) at line 1: Your password does not satisfy the current policy requirements
+```
+
+**Causa:** la política de contraseñas de MySQL (componente `validate_password`, que activamos en `mysql_secure_installation`) rechaza la contraseña que usa el instalador. Al elegir *reintentar*, el instalador puede seguir usando la contraseña del intento anterior, por eso falla una y otra vez.
+
+**Solución:** desactivar la política un momento, desinstalar y volver a instalar phpMyAdmin, y activar la política de nuevo.
+
+1. Si el instalador sigue abierto, en la pantalla de error elige **ignorar** para que termine.
+
+2. Desactivar la política de contraseñas:
+
+```bash
+sudo mysql -e "UNINSTALL COMPONENT 'file://component_validate_password';"
+```
+
+3. Desinstalar phpMyAdmin por completo (si pregunta si quieres eliminar la base de datos, responde **Sí**):
+
+```bash
+sudo apt purge -y phpmyadmin
+```
+
+> Si da error porque la instalación quedó a medias, ejecuta antes `sudo dpkg --configure -a` y después repite el `purge`.
+
+4. Borrar lo que haya quedado en MySQL:
+
+```bash
+sudo mysql -e "DROP DATABASE IF EXISTS phpmyadmin; DROP USER IF EXISTS 'phpmyadmin'@'localhost';"
+```
+
+5. Volver a instalar phpMyAdmin:
+
+```bash
+sudo apt install -y phpmyadmin
+```
+
+| Pantalla | Respuesta |
+|---|---|
+| Servidor web a configurar | Ninguno marcado y `<Aceptar>` |
+| ¿Configurar la base de datos con dbconfig-common? | `Sí` |
+| Método de conexión (si aparece) | `socket Unix` |
+| Complemento de autenticación (si aparece) | `default` |
+| Contraseña de aplicación MySQL para phpmyadmin | Una contraseña fuerte, por ejemplo `PhpMyAdm1n!` (dos veces) |
+
+6. Volver a activar la política de contraseñas:
+
+```bash
+sudo mysql -e "INSTALL COMPONENT 'file://component_validate_password';"
+```
+
+7. Comprobar que se ha creado la base de datos `phpmyadmin`:
+
+```bash
+sudo mysql -e "SHOW DATABASES;"
+```
+
 Publicamos phpMyAdmin dentro de servidor2 con un enlace simbólico:
 
 ```bash
@@ -818,12 +879,17 @@ e inicia sesión con `admin` (o con `wpuser` para ver solo la base de datos de W
 | phpMyAdmin: "Access denied for user root" | Usa el usuario `admin` creado en el apartado 8.5. |
 | `mysql_secure_installation` repite sin parar el error *"SET PASSWORD has no significance for user root"* | Pulsa `Ctrl+C`, entra con `sudo mysql` y ejecuta `ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY 'Clave_Root1!';`. Vuelve a lanzar `sudo mysql_secure_installation` y, al terminar, devuelve root a su estado: `mysql -u root -p` → `ALTER USER 'root'@'localhost' IDENTIFIED WITH auth_socket;` |
 | Error *"Your password does not satisfy the current policy requirements"* | La contraseña no cumple la política de VALIDATE PASSWORD. Usa una más fuerte (8+ caracteres, mayúsculas, minúsculas, números y símbolos). |
-| Falla la configuración de la BD al instalar phpMyAdmin | Suele ser la política de contraseñas. Elige *Ignorar*/*Abortar* y repite con `sudo dpkg-reconfigure phpmyadmin` usando una contraseña fuerte. |
+| Falla la configuración de la BD al instalar phpMyAdmin (ERROR 1819, bucle) | Es la política de contraseñas de MySQL. Sigue los pasos de [Problema: error de contraseña al configurar la base de datos](#problema-error-de-contraseña-al-configurar-la-base-de-datos-error-1819). |
 
 Ficheros de log útiles:
 
 ```bash
 sudo tail -f /var/log/apache2/centro_error.log
+sudo tail -f /var/log/apache2/departamentos_error.log
+sudo tail -f /var/log/nginx/servidor2_error.log
+```
+
+[⬆ Volver al índice](#índice)
 sudo tail -f /var/log/apache2/departamentos_error.log
 sudo tail -f /var/log/nginx/servidor2_error.log
 ```
