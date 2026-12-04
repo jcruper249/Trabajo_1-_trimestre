@@ -31,7 +31,7 @@ Guía paso a paso para montar la intranet de un instituto con **Apache**, **Word
 | `departamentos.centro.intranet` | Apache | 80 | Aplicación Python (mod_wsgi) con autenticación | `/var/www/departamentos` |
 | `servidor2.centro.intranet` | Nginx | 8080 | PHP + phpMyAdmin en `/phpmyadmin` | `/var/www/servidor2` |
 
-Base de datos: **MariaDB** (compatible con MySQL).
+Base de datos: **MySQL Server**.
 
 ---
 
@@ -107,15 +107,39 @@ sudo a2dissite 000-default.conf
 
 ## 3. Módulos para PHP y MySQL
 
-### 3.1 Instalar MariaDB
+### 3.1 Instalar MySQL Server
 
 ```bash
-sudo apt install -y mariadb-server
-sudo systemctl enable --now mariadb
+sudo apt install -y mysql-server
+sudo systemctl enable --now mysql
+systemctl status mysql
+mysql --version
+```
+
+Securizamos la instalación:
+
+```bash
 sudo mysql_secure_installation
 ```
 
-Respuestas recomendadas en `mysql_secure_installation`: contraseña actual de root → *Enter*; cambiar a unix_socket → `n`; cambiar contraseña de root → `n` (root entra con `sudo mysql`); eliminar usuarios anónimos → `Y`; deshabilitar login remoto de root → `Y`; eliminar base de datos test → `Y`; recargar privilegios → `Y`.
+Respuestas recomendadas:
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Activar el componente VALIDATE PASSWORD? | `y` y nivel `1` (MEDIUM) |
+| Cambiar la contraseña de root | Se omite: en Ubuntu `root` usa `auth_socket` y entra con `sudo mysql` |
+| ¿Eliminar usuarios anónimos? | `y` |
+| ¿Impedir el login remoto de root? | `y` |
+| ¿Eliminar la base de datos `test`? | `y` |
+| ¿Recargar las tablas de privilegios? | `y` |
+
+> Con el nivel MEDIUM, todas las contraseñas que crees deben tener **8 caracteres o más, mayúsculas, minúsculas, números y algún símbolo**. Las contraseñas de ejemplo de esta guía ya lo cumplen.
+
+Comprueba que puedes entrar:
+
+```bash
+sudo mysql -e "SELECT VERSION();"
+```
 
 ### 3.2 Instalar PHP, el módulo de Apache y la extensión de MySQL
 
@@ -125,7 +149,7 @@ sudo apt install -y php libapache2-mod-php php-mysql \
 ```
 
 - `libapache2-mod-php` → módulo de Apache que ejecuta PHP.
-- `php-mysql` → extensiones `mysqli` y `pdo_mysql` para acceder a MySQL/MariaDB.
+- `php-mysql` → extensiones `mysqli` y `pdo_mysql` para acceder a MySQL.
 - El resto son extensiones que necesita WordPress.
 
 ### 3.3 Activar los módulos
@@ -622,7 +646,7 @@ sudo systemctl restart php8.3-fpm nginx
 
 ### 8.5 Usuario administrador para phpMyAdmin
 
-En MariaDB, `root` usa autenticación por socket (`sudo mysql`), por lo que no puede iniciar sesión desde phpMyAdmin. Creamos un usuario administrador:
+En MySQL de Ubuntu, `root` usa autenticación `auth_socket` (`sudo mysql`), por lo que no puede iniciar sesión desde phpMyAdmin. Creamos un usuario administrador:
 
 ```bash
 sudo mysql
@@ -649,9 +673,9 @@ e inicia sesión con `admin` (o con `wpuser` para ver solo la base de datos de W
 
 ```bash
 # Servicios activos
-systemctl is-active apache2 mariadb nginx php8.3-fpm
+systemctl is-active apache2 mysql nginx php8.3-fpm
 
-# Puertos en escucha (80 → apache2, 8080 → nginx, 3306 → mariadb)
+# Puertos en escucha (80 → apache2, 8080 → nginx, 3306 → mysqld)
 sudo ss -tlnp | grep -E ':80 |:8080 |:3306 '
 
 # Sitios de Apache
@@ -687,6 +711,9 @@ apache2ctl -M | grep -E 'php|rewrite|wsgi|cgi|auth_basic'
 | Nginx no arranca | `sudo nginx -t`. Suele ser que el sitio `default` sigue activo e intenta usar el puerto 80. |
 | Nginx: *502 Bad Gateway* en PHP | PHP-FPM parado o socket incorrecto: `ls /run/php/` y `sudo systemctl status php8.3-fpm`. |
 | phpMyAdmin: "Access denied for user root" | Usa el usuario `admin` creado en el apartado 8.5. |
+| `mysql_secure_installation` repite sin parar el error *"SET PASSWORD has no significance for user root"* | Pulsa `Ctrl+C`, entra con `sudo mysql` y ejecuta `ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'Clave_Root1!';`. Vuelve a lanzar `sudo mysql_secure_installation` y, al terminar, devuelve root a su estado: `mysql -u root -p` → `ALTER USER 'root'@'localhost' IDENTIFIED WITH auth_socket;` |
+| Error *"Your password does not satisfy the current policy requirements"* | La contraseña no cumple la política de VALIDATE PASSWORD. Usa una más fuerte (8+ caracteres, mayúsculas, minúsculas, números y símbolos). |
+| Falla la configuración de la BD al instalar phpMyAdmin | Suele ser la política de contraseñas. Elige *Ignorar*/*Abortar* y repite con `sudo dpkg-reconfigure phpmyadmin` usando una contraseña fuerte. |
 
 Ficheros de log útiles:
 
