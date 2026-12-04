@@ -306,9 +306,13 @@ sudo systemctl reload apache2
 
 ### 4.6 Asistente de instalación
 
-Abre `http://centro.intranet` en el navegador y completa el asistente: título del sitio (p. ej. *Intranet del Instituto*), usuario administrador, contraseña y correo.
+Abre `http://centro.intranet` en el navegador y completa el asistente: título del sitio (p. ej. *Intranet del Instituto*), usuario administrador, contraseña y correo(El correo no es necesario).
+
+![prac1](/IMG/prac23.png)
 
 Después, en **Ajustes → Enlaces permanentes**, elige *Nombre de la entrada* y guarda (WordPress creará el `.htaccess`).
+
+![prac1](/IMG/prac24.png)
 
 ---
 
@@ -324,6 +328,8 @@ apache2ctl -M | grep wsgi
 ```
 
 Debe aparecer `wsgi_module (shared)`.
+
+![prac1](/IMG/prac25.png)
 
 ### 5.2 Crear la aplicación Python
 
@@ -392,9 +398,13 @@ def application(environ, start_response):
     return [datos]
 ```
 
+![prac1](/IMG/prac26.png)
+
 ```bash
 sudo chown -R www-data:www-data /var/www/departamentos
 ```
+
+![prac1](/IMG/prac27.png)
 
 ### 5.3 VirtualHost de `departamentos.centro.intranet`
 
@@ -421,13 +431,20 @@ sudo nano /etc/apache2/sites-available/departamentos.centro.intranet.conf
 </VirtualHost>
 ```
 
+![prac1](/IMG/prac28.png)
+
 ```bash
 sudo a2ensite departamentos.centro.intranet.conf
 sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
 
+![prac1](/IMG/prac29.png)
+
 Comprueba en `http://departamentos.centro.intranet` (de momento sin contraseña; el usuario aparecerá como *anónimo*).
+
+![prac1](/IMG/prac30.png)
+
 
 ---
 
@@ -448,6 +465,8 @@ sudo chown root:www-data /etc/apache2/.htpasswd_departamentos
 sudo chmod 640 /etc/apache2/.htpasswd_departamentos
 ```
 
+![prac1](/IMG/prac31.png)
+
 ### 6.2 Proteger el VirtualHost
 
 Edita `/etc/apache2/sites-available/departamentos.centro.intranet.conf` y cambia el bloque `<Directory>` por:
@@ -461,11 +480,15 @@ Edita `/etc/apache2/sites-available/departamentos.centro.intranet.conf` y cambia
     </Directory>
 ```
 
+![prac1](/IMG/prac32.png)
+
 ```bash
 sudo a2enmod auth_basic authn_file authz_user
 sudo apache2ctl configtest
 sudo systemctl reload apache2
 ```
+
+![prac1](/IMG/prac33.png)
 
 Al entrar en `http://departamentos.centro.intranet` el navegador pedirá usuario y contraseña, y la página mostrará el usuario autenticado (variable `REMOTE_USER`).
 
