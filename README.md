@@ -61,7 +61,7 @@ Añade al final:
 127.0.0.1   servidor2.centro.intranet
 ```
 
-![prac1](/)
+![prac1](/IMG/prac1.png)
 
 Comprobación:
 
