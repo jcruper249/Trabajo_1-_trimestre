@@ -236,7 +236,7 @@ Modifica estas líneas:
 ```php
 define( 'DB_NAME', 'wordpress' );
 define( 'DB_USER', 'wpuser' );
-define( 'DB_PASSWORD', 'Cambia_Esta_Clave1!' );
+define( 'DB_PASSWORD', 'Miyabi-nangong1!' );
 define( 'DB_HOST', 'localhost' );
 ```
 
