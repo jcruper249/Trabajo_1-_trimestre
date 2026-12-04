@@ -1,4 +1,4 @@
-# Trabajo Primer trimestro redes
+# Servidor web interno para un instituto
 
 Guía paso a paso para montar la intranet de un instituto con **Apache**, **WordPress**, una **aplicación Python (mod_wsgi)** protegida con autenticación, **AWStats** y un segundo servidor **Nginx** en el puerto 8080 con **PHP** y **phpMyAdmin**.
 
@@ -47,7 +47,7 @@ sudo apt update && sudo apt upgrade -y
 
 Como no hay DNS, los nombres se resuelven con el archivo `hosts`.
 
-**En el propio servidor** (`/etc/hosts`):
+Todas las pruebas se harán desde el propio servidor, así que basta con editar su `/etc/hosts` para que los tres dominios apunten a `127.0.0.1`:
 
 ```bash
 sudo nano /etc/hosts
@@ -59,17 +59,6 @@ Añade al final:
 127.0.0.1   centro.intranet
 127.0.0.1   departamentos.centro.intranet
 127.0.0.1   servidor2.centro.intranet
-```
-
-**En los equipos cliente** se pone la IP del servidor (consúltala con `ip a`). Ejemplo con `192.168.1.100`:
-
-- Linux/macOS: `/etc/hosts`
-- Windows (abrir el Bloc de notas como administrador): `C:\Windows\System32\drivers\etc\hosts`
-
-```
-192.168.1.100   centro.intranet
-192.168.1.100   departamentos.centro.intranet
-192.168.1.100   servidor2.centro.intranet
 ```
 
 Comprobación:
@@ -88,14 +77,13 @@ sudo systemctl enable --now apache2
 systemctl status apache2
 ```
 
-Si hay cortafuegos activo:
+Comprueba que responde abriendo `http://localhost` en el navegador del servidor (debe salir la página por defecto de Apache) o, si no tiene entorno gráfico, con:
 
 ```bash
-sudo ufw allow 80/tcp
-sudo ufw allow 8080/tcp
+curl -I http://localhost
 ```
 
-Comprueba que responde abriendo `http://IP_DEL_SERVIDOR` (debe salir la página por defecto de Apache).
+> Todas las URL de esta guía se abren en el navegador del propio servidor. Si el servidor no tiene entorno gráfico, puedes comprobarlas con `curl` (por ejemplo `curl http://centro.intranet`). El asistente de instalación de WordPress (apartado 4.6) sí necesita navegador; si no lo tienes, instala uno, por ejemplo `sudo apt install -y firefox`.
 
 Deshabilitamos el sitio por defecto, ya que usaremos nuestros propios VirtualHost:
 
@@ -700,7 +688,7 @@ apache2ctl -M | grep -E 'php|rewrite|wsgi|cgi|auth_basic'
 
 | Problema | Causa probable / solución |
 |---|---|
-| El navegador no encuentra el dominio | Revisa el archivo `hosts` del **cliente** y que apunte a la IP correcta del servidor. |
+| El navegador no encuentra el dominio | Revisa que el dominio esté en `/etc/hosts` del servidor apuntando a `127.0.0.1`. |
 | Al abrir un dominio sale otro sitio | Comprueba `ServerName` en el VirtualHost y ejecuta `sudo apache2ctl -S`. |
 | WordPress: "Error al establecer una conexión con la base de datos" | Revisa usuario, contraseña y nombre de la BD en `wp-config.php`. |
 | WordPress descarga el `.php` en vez de ejecutarlo | El módulo PHP no está activo: `sudo a2enmod php8.3 && sudo systemctl restart apache2`. |
